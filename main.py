@@ -4,9 +4,9 @@ from pydantic import BaseModel,Field # basmodel
 
 from langchain_community.document_loaders import PyPDFLoader
 from langchain_text_splitters import RecursiveCharacterTextSplitter
-from langchain_huggingface import HuggingFaceEmbeddings
+# from langchain_huggingface import HuggingFaceEmbeddings
 from langchain_core.vectorstores import InMemoryVectorStore
-from langchain_google_genai import ChatGoogleGenerativeAI
+from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.runnables import RunnableParallel,RunnablePassthrough
@@ -39,9 +39,9 @@ splitter = RecursiveCharacterTextSplitter(
 
 chunks = splitter.split_documents(docs)
 
-embedding = HuggingFaceEmbeddings(
-    model_name = "sentence-transformers/all-MiniLM-L6-v2"
-)
+embedding = GoogleGenerativeAIEmbeddings(
+    model="models/gemini-embedding-001"
+    )
 
 vectorstore = InMemoryVectorStore.from_documents(
     chunks,embedding=embedding
@@ -56,9 +56,8 @@ def format_docs(docs):
     return "\n\n".join(doc.page_content for doc in docs)
 
 llm = ChatGoogleGenerativeAI(
-    model = "gemini-3.5-flash-lite",
-    temperature = 0
-)
+    model = "gemini-3.5-flash-lite"
+    )
 
 prompt = ChatPromptTemplate.from_messages(
     [
@@ -72,8 +71,12 @@ parser = StrOutputParser()
 # Creating chain
 rag_chain = { "question": RunnablePassthrough(),"context": retriever | format_docs } | prompt | llm | parser  
 
-query = input("Input you query")
+# query = input("Input you query")
+# response = rag_chain.invoke(query)
+# print(response)
 
-response = rag_chain.invoke(query)
-
-print(response)
+# end point reg
+@app.post("/ask",response_model=AnswerResponse)
+def ask_question(req:QueryRequest):
+  answer = rag_chain.invoke(req.question)
+  return AnswerResponse(status="sucess 200",result= answer)
